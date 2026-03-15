@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Avocado Ops Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,700;1,300&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0d12;--surface:#111620;--surface2:#161d2c;--border:#1e2a3d;
+  --accent:#00e5a0;--accent2:#ff6b35;--accent3:#5b8dee;--accent4:#f5c842;
+  --text:#e8edf5;--text-dim:#6b7a96;--text-mid:#9ba8be;
+  --red:#ff4444;--green:#00e5a0;--purple:#b57bee;--pink:#f06292;
+}
+body.light-theme{
+  --bg:#f5f7fa;--surface:#ffffff;--surface2:#f0f2f5;--border:#d1d5db;
+  --text:#1a202c;--text-dim:#6b7280;--text-mid:#4b5563;
+}
+body.light-theme::before{
+  background-image:linear-gradient(rgba(0,229,160,.08) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,229,160,.08) 1px,transparent 1px)!important;
+}
+body.light-theme select option{background:#f0f2f5!important;}
+body.light-theme .upload-box{background:var(--surface);}
+body.light-theme .kpi-card:hover{box-shadow:0 8px 32px rgba(0,0,0,.1)!important;}
+body.light-theme .theme-toggle{box-shadow:0 4px 12px rgba(0,0,0,.15)!important;}
+
+.theme-toggle{
+  position:fixed;top:24px;right:24px;z-index:1001;
+  background:var(--surface);border:2px solid var(--border);border-radius:50%;
+  width:52px;height:52px;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:24px;transition:all .3s ease;
+  box-shadow:0 4px 12px rgba(0,0,0,.3);
+}
+.theme-toggle:hover{
+  transform:scale(1.1) rotate(15deg);
+  box-shadow:0 6px 20px rgba(0,229,160,.4)!important;
+  border-color:var(--accent);
+}
+.theme-toggle:active{transform:scale(0.95) rotate(0deg);}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;
+  font-size:14px;min-height:100vh;overflow-x:hidden;
+  transition:background-color .3s ease, color .3s ease;
+}
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(0,229,160,.025) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,229,160,.025) 1px,transparent 1px);
+  background-size:48px 48px;pointer-events:none;z-index:0;
+  transition:background-image .3s ease;
+}
+.layout{position:relative;z-index:1;max-width:1600px;margin:0 auto;padding:24px;}
+
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:20px 28px;background:var(--surface);border:1px solid var(--border);border-radius:16px;margin-bottom:20px;gap:16px;flex-wrap:wrap;transition:all .3s ease;}
+.brand{display:flex;align-items:center;gap:14px;flex-shrink:0;}
+.brand-icon{width:44px;height:44px;background:linear-gradient(135deg,var(--accent),#00a86b);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;}
+.brand-text h1{font-family:'Space Mono',monospace;font-size:16px;font-weight:700;letter-spacing:-.02em;}
+.brand-text p{font-size:11px;color:var(--text-dim);font-weight:300;margin-top:2px;}
+
+.filters-row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;flex:1;justify-content:flex-end;}
+.filter-group{display:flex;flex-direction:column;gap:3px;}
+.filter-label{font-size:9px;font-weight:700;letter-spacing:.08em;color:var(--text-dim);text-transform:uppercase;font-family:'Space Mono',monospace;}
+
+select{
+  background:var(--surface2);border:1px solid var(--border);color:var(--text);
+  padding:7px 28px 7px 11px;border-radius:8px;font-size:12px;font-family:'DM Sans',sans-serif;
+  cursor:pointer;outline:none;appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236b7a96' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 9px center;
+  transition:all .3s ease;min-width:130px;
+}
+select:hover,select:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(0,229,160,.12);}
+select option{background:#1a2235;}
+
+.btn-upload{
+  background:linear-gradient(135deg,var(--accent),#00c87a);color:#0a0d12;
+  border:none;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;
+  cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;
+  transition:opacity .2s,transform .2s;align-self:flex-end;
+}
+.btn-upload:hover{opacity:.85;transform:translateY(-1px);}
+
+.status-pill{display:flex;align-items:center;gap:7px;background:rgba(0,229,160,.08);border:1px solid rgba(0,229,160,.2);color:var(--accent);padding:6px 14px;border-radius:100px;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;}
+.status-dot{width:7px;height:7px;background:var(--accent);border-radius:50%;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.4;transform:scale(.7);}}
+
+.section-label{font-family:'Space Mono',monospace;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim);margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border);}
+
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px;}
+.kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 20px;position:relative;overflow:hidden;transition:all .3s ease;cursor:default;}
+.kpi-card:hover{transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,0,0,.4);}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:14px 14px 0 0;}
+.kpi-card.c-green::before{background:linear-gradient(90deg,var(--accent),transparent);}
+.kpi-card.c-blue::before{background:linear-gradient(90deg,var(--accent3),transparent);}
+.kpi-card.c-orange::before{background:linear-gradient(90deg,var(--accent2),transparent);}
+.kpi-card.c-yellow::before{background:linear-gradient(90deg,var(--accent4),transparent);}
+.kpi-card.c-red::before{background:linear-gradient(90deg,var(--red),transparent);}
+.kpi-label{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);font-family:'Space Mono',monospace;margin-bottom:8px;}
+.kpi-value{font-family:'Space Mono',monospace;font-size:24px;font-weight:700;color:var(--text);line-height:1;letter-spacing:-.03em;}
+.kpi-value.sm{font-size:18px;}
+.kpi-sub{font-size:10px;color:var(--text-dim);margin-top:6px;}
+.kpi-badge{position:absolute;top:14px;right:14px;font-size:9px;font-weight:700;padding:3px 7px;border-radius:100px;letter-spacing:.04em;}
+.badge-green{background:rgba(0,229,160,.12);color:var(--accent);border:1px solid rgba(0,229,160,.25);}
+.badge-red{background:rgba(255,68,68,.12);color:var(--red);border:1px solid rgba(255,68,68,.25);}
+.badge-orange{background:rgba(255,107,53,.12);color:var(--accent2);border:1px solid rgba(255,107,53,.25);}
+.badge-yellow{background:rgba(245,200,66,.12);color:var(--accent4);border:1px solid rgba(245,200,66,.25);}
+.badge-blue{background:rgba(91,141,238,.12);color:var(--accent3);border:1px solid rgba(91,141,238,.25);}
+
+.accordion{background:var(--surface);border:1px solid var(--border);border-radius:14px;margin-bottom:14px;overflow:hidden;transition:all .3s ease;}
+.accordion-header{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;cursor:pointer;user-select:none;transition:background .15s;}
+.accordion-header:hover{background:rgba(255,255,255,.02);}
+.accordion-left{display:flex;align-items:center;gap:12px;}
+.accordion-icon{font-size:16px;}
+.accordion-title{font-family:'Space Mono',monospace;font-size:11px;font-weight:700;color:var(--text);}
+.accordion-subtitle{font-size:10px;color:var(--text-dim);margin-top:2px;}
+.accordion-chevron{width:20px;height:20px;display:flex;align-items:center;justify-content:center;color:var(--text-dim);transition:transform .3s;}
+.accordion-chevron svg{width:14px;height:14px;}
+.accordion.open .accordion-chevron{transform:rotate(180deg);}
+.accordion-body{display:none;padding:20px 22px;}
+.accordion.open .accordion-body{display:block;}
+
+.acc-kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px;}
+.acc-kpi-item{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;position:relative;overflow:hidden;transition:all .3s ease;}
+.acc-kpi-item::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:10px 0 0 10px;}
+.acc-kpi-item.ak-green::before{background:var(--accent);}
+.acc-kpi-item.ak-blue::before{background:var(--accent3);}
+.acc-kpi-item.ak-yellow::before{background:var(--accent4);}
+.acc-kpi-item.ak-orange::before{background:var(--accent2);}
+.acc-kpi-item.ak-purple::before{background:var(--purple);}
+.acc-kpi-item.ak-pink::before{background:var(--pink);}
+.acc-kpi-label{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);font-family:'Space Mono',monospace;margin-bottom:6px;}
+.acc-kpi-val{font-family:'Space Mono',monospace;font-size:20px;font-weight:700;color:var(--text);line-height:1;}
+.acc-kpi-pct{font-size:10px;color:var(--text-dim);margin-top:4px;}
+.acc-mini-bar{margin-top:8px;height:4px;border-radius:4px;background:var(--border);overflow:hidden;}
+.acc-mini-fill{height:100%;border-radius:4px;transition:width .7s ease;}
+
+.chart-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.chart-grid-full{margin-bottom:14px;}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px;transition:all .3s ease;}
+.chart-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:18px;gap:10px;}
+.chart-title{font-family:'Space Mono',monospace;font-size:11px;font-weight:700;color:var(--text);letter-spacing:-.01em;}
+.chart-subtitle{font-size:10px;color:var(--text-dim);margin-top:3px;font-weight:300;}
+.chart-tag{font-size:9px;font-weight:700;padding:3px 9px;border-radius:100px;white-space:nowrap;letter-spacing:.04em;text-transform:uppercase;}
+.tag-green{background:rgba(0,229,160,.1);color:var(--accent);border:1px solid rgba(0,229,160,.2);}
+.tag-blue{background:rgba(91,141,238,.1);color:var(--accent3);border:1px solid rgba(91,141,238,.2);}
+.tag-orange{background:rgba(255,107,53,.1);color:var(--accent2);border:1px solid rgba(255,107,53,.2);}
+.tag-yellow{background:rgba(245,200,66,.1);color:var(--accent4);border:1px solid rgba(245,200,66,.2);}
+.chart-wrap{position:relative;}
+.h220{height:220px;} .h240{height:240px;} .h260{height:260px;} .h300{height:300px;}
+
+.insight-panel{background:linear-gradient(135deg,rgba(0,229,160,.04),rgba(91,141,238,.03));border:1px solid rgba(0,229,160,.15);border-left:3px solid var(--accent);border-radius:12px;padding:14px 16px;margin-bottom:14px;transition:all .3s ease;}
+.insight-panel.ip-blue{border-left-color:var(--accent3);background:linear-gradient(135deg,rgba(91,141,238,.05),rgba(0,0,0,0));}
+.insight-title{font-family:'Space Mono',monospace;font-size:10px;font-weight:700;color:var(--text);margin-bottom:6px;}
+.insight-body{font-size:11px;color:var(--text-mid);line-height:1.6;}
+
+.upload-overlay{position:fixed;inset:0;background:rgba(10,13,18,.96);display:flex;align-items:center;justify-content:center;z-index:100;backdrop-filter:blur(8px);}
+.upload-box{background:var(--surface);border:2px dashed var(--border);border-radius:24px;padding:56px 72px;text-align:center;max-width:460px;width:90%;transition:all .3s ease;cursor:pointer;}
+.upload-box:hover,.upload-box.drag-over{border-color:var(--accent);background:rgba(0,229,160,.03);}
+.upload-icon{font-size:52px;margin-bottom:18px;}
+.upload-title{font-family:'Space Mono',monospace;font-size:17px;font-weight:700;color:var(--text);margin-bottom:10px;}
+.upload-desc{font-size:12px;color:var(--text-dim);line-height:1.7;margin-bottom:22px;}
+.upload-file-label{color:var(--accent);font-weight:700;}
+#file-input{display:none;}
+.spinner{display:none;width:34px;height:34px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 16px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.footer{display:flex;justify-content:space-between;align-items:center;padding:14px 0 6px;border-top:1px solid var(--border);margin-top:6px;}
+.footer-text{font-size:10px;color:var(--text-dim);font-family:'Space Mono',monospace;}
+.footer-accent{color:var(--accent);}
+
+@media(max-width:1100px){.chart-grid-2{grid-template-columns:1fr;}.acc-kpi-grid{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:800px){.kpi-grid{grid-template-columns:repeat(2,1fr);}.topbar{flex-direction:column;align-items:flex-start;}}
+@media(max-width:480px){.kpi-grid,.acc-kpi-grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<button class="theme-toggle" onclick="toggleTheme()" id="theme-btn" title="Cambiar tema">🌙</button>
+
+<div class="upload-overlay" id="upload-overlay">
+  <div class="upload-box" id="upload-box">
+    <div class="spinner" id="spinner"></div>
+    <div class="upload-icon" id="up-icon">🥑</div>
+    <p class="upload-title" id="up-title">Avocado Ops Intelligence</p>
+    <p class="upload-desc" id="up-desc">Carga <span class="upload-file-label">avocado_df_clean.csv</span> para comenzar.</p>
+    <button class="btn-upload" onclick="document.getElementById('file-input').click()">📂 Seleccionar CSV</button>
+    <input type="file" id="file-input" accept=".csv">
+  </div>
+</div>
+
+<div class="layout">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-icon">🥑</div>
+      <div class="brand-text">
+        <h1>Avocado Ops Intelligence</h1>
+        <p>Panel de Análisis Comercial · Mercado de Aguacate EE.UU.</p>
+      </div>
+    </div>
+    <div class="filters-row">
+      <div class="filter-group"><span class="filter-label">Año</span>
+        <select id="filter-year"><option value="all">Todos</option></select></div>
+      <div class="filter-group"><span class="filter-label">Región</span>
+        <select id="filter-region"><option value="all">Todas</option></select></div>
+      <div class="filter-group"><span class="filter-label">Tipo</span>
+        <select id="filter-origin"><option value="all">Todos</option></select></div>
+      <div class="filter-group"><span class="filter-label">Mes</span>
+        <select id="filter-month"><option value="all">Todos</option></select></div>
+      <div class="filter-group"><span class="filter-label">Semana</span>
+        <select id="filter-week"><option value="all">Todas</option></select></div>
+      <div class="filter-group"><span class="filter-label">Trimestre</span>
+        <select id="filter-quarter"><option value="all">Todos</option>
+          <option value="1">Q1</option><option value="2">Q2</option>
+          <option value="3">Q3</option><option value="4">Q4</option></select></div>
+      <div class="filter-group"><span class="filter-label">Unidad</span>
+        <select id="filter-unit">
+          <option value="kg">Kg</option>
+          <option value="ton">Ton</option>
+          <option value="lb">Lb</option></select></div>
+      <button class="btn-upload" onclick="document.getElementById('file-input').click()">📂 CSV</button>
+    </div>
+    <div class="status-pill"><span class="status-dot"></span><span id="status-text">Sin datos</span></div>
+  </div>
+
+  <!-- ═══ KPIs ═══ -->
+  <div class="section-label">📊 Indicadores Clave de Desempeño</div>
+  <div class="kpi-grid">
+    <div class="kpi-card c-green">
+      <div class="kpi-badge badge-green" id="b-vol">—</div>
+      <div class="kpi-label">Volumen Total Vendido</div>
+      <div class="kpi-value" id="kpi-vol">—</div>
+      <div class="kpi-sub" id="kpi-vol-sub">—</div>
+    </div>
+    <div class="kpi-card c-blue">
+      <div class="kpi-badge badge-blue" id="b-price">—</div>
+      <div class="kpi-label">Precio Promedio de Venta</div>
+      <div class="kpi-value" id="kpi-price">—</div>
+      <div class="kpi-sub">Ponderado por volumen</div>
+    </div>
+    <div class="kpi-card c-orange" id="bag-kpi-card">
+      <div class="kpi-badge" id="b-bag">—</div>
+      <div class="kpi-label">Participación en Bolsa</div>
+      <div class="kpi-value" id="kpi-bags">—</div>
+      <div class="kpi-sub">Óptimo: entre 20% y 40%</div>
+    </div>
+    <div class="kpi-card c-yellow">
+      <div class="kpi-badge badge-yellow" id="b-dom">—</div>
+      <div class="kpi-label">Calibre Líder del Período</div>
+      <div class="kpi-value sm" id="kpi-dominant">—</div>
+      <div class="kpi-sub" id="kpi-dom-sub">—</div>
+    </div>
+  </div>
+
+  <!-- ═══ SECCIÓN ESTRUCTURA ═══ -->
+  <div class="section-label">📦 Composición del Volumen de Ventas</div>
+  <div class="insight-panel">
+    <div class="insight-title">Individual (72%) vs. Embolsado (28%) — Distribución del canal de venta</div>
+    <div class="insight-body">Pase el cursor sobre las barras para ver el volumen exacto y el porcentaje de participación por región y tipo de presentación.</div>
+  </div>
+  <div class="chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Participación de Venta por Región</div>
+          <div class="chart-subtitle">Distribución porcentual · Verde: Granel · Naranja: Embolsado</div>
+        </div>
+        <span class="chart-tag tag-green">Distribución</span>
+      </div>
+      <div class="chart-wrap h260"><canvas id="chart-structure-region"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Proporción Global de Presentación</div>
+          <div class="chart-subtitle">Granel vs. Embolsado — visión consolidada</div>
+        </div>
+        <span class="chart-tag tag-green">Resumen</span>
+      </div>
+      <div class="chart-wrap h260"><canvas id="chart-donut-global"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ═══ CALIBRES ═══ -->
+  <div class="accordion" id="acc-calibres">
+    <div class="accordion-header" onclick="toggleAcc('acc-calibres')">
+      <div class="accordion-left">
+        <span class="accordion-icon">🥑</span>
+        <div>
+          <div class="accordion-title">Análisis por Calibre de Fruta</div>
+          <div class="accordion-subtitle" id="acc-cal-summary">—</div>
+        </div>
+      </div>
+      <div class="accordion-chevron"><svg viewBox="0 0 14 8" fill="none"><path d="M1 1l6 6 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+    </div>
+    <div class="accordion-body">
+      <div class="acc-kpi-grid">
+        <div class="acc-kpi-item ak-green">
+          <div class="acc-kpi-label">🥑 Calibre 4046 · Pequeño</div>
+          <div class="acc-kpi-val" id="ak-4046">—</div>
+          <div class="acc-kpi-pct" id="ak-4046-pct">—</div>
+          <div class="acc-mini-bar"><div class="acc-mini-fill" id="akb-4046" style="background:var(--accent);width:0%"></div></div>
+        </div>
+        <div class="acc-kpi-item ak-blue">
+          <div class="acc-kpi-label">🥑 Calibre 4225 · Mediano</div>
+          <div class="acc-kpi-val" id="ak-4225">—</div>
+          <div class="acc-kpi-pct" id="ak-4225-pct">—</div>
+          <div class="acc-mini-bar"><div class="acc-mini-fill" id="akb-4225" style="background:var(--accent3);width:0%"></div></div>
+        </div>
+        <div class="acc-kpi-item ak-yellow">
+          <div class="acc-kpi-label">🥑 Calibre 4770 · Grande</div>
+          <div class="acc-kpi-val" id="ak-4770">—</div>
+          <div class="acc-kpi-pct" id="ak-4770-pct">—</div>
+          <div class="acc-mini-bar"><div class="acc-mini-fill" id="akb-4770" style="background:var(--accent4);width:0%"></div></div>
+        </div>
+      </div>
+      <div class="chart-grid-2">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Mix de Calibres por Región</div>
+              <div class="chart-subtitle">Participación porcentual de cada tamaño en el volumen regional</div>
+            </div>
+            <span class="chart-tag tag-yellow">Comparativa</span>
+          </div>
+          <div class="chart-wrap h220"><canvas id="chart-profile"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Proporción Global por Calibre</div>
+              <div class="chart-subtitle">Peso relativo de cada calibre sobre el total vendido</div>
+            </div>
+            <span class="chart-tag tag-yellow">Resumen</span>
+          </div>
+          <div class="chart-wrap h220"><canvas id="chart-donut-calibres"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ BOLSAS ═══ -->
+  <div class="accordion" id="acc-bolsas">
+    <div class="accordion-header" onclick="toggleAcc('acc-bolsas')">
+      <div class="accordion-left">
+        <span class="accordion-icon">🛍️</span>
+        <div>
+          <div class="accordion-title">Análisis por Formato de Bolsa</div>
+          <div class="accordion-subtitle" id="acc-bag-summary">—</div>
+        </div>
+      </div>
+      <div class="accordion-chevron"><svg viewBox="0 0 14 8" fill="none"><path d="M1 1l6 6 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+    </div>
+    <div class="accordion-body">
+      <div class="acc-kpi-grid">
+        <div class="acc-kpi-item ak-orange">
+          <div class="acc-kpi-label">🛍️ Bolsa Pequeña</div>
+          <div class="acc-kpi-val" id="ak-small">—</div>
+          <div class="acc-kpi-pct" id="ak-small-pct">—</div>
+          <div class="acc-mini-bar"><div class="acc-mini-fill" id="akb-small" style="background:var(--accent2);width:0%"></div></div>
+        </div>
+        <div class="acc-kpi-item ak-purple">
+          <div class="acc-kpi-label">🛍️ Bolsa Grande</div>
+          <div class="acc-kpi-val" id="ak-large">—</div>
+          <div class="acc-kpi-pct" id="ak-large-pct">—</div>
+          <div class="acc-mini-bar"><div class="acc-mini-fill" id="akb-large" style="background:var(--purple);width:0%"></div></div>
+        </div>
+        <div class="acc-kpi-item ak-pink">
+          <div class="acc-kpi-label">🛍️ Bolsa Extra Grande</div>
+          <div class="acc-kpi-val" id="ak-xlarge">—</div>
+          <div class="acc-kpi-pct" id="ak-xlarge-pct">—</div>
+          <div class="acc-mini-bar"><div class="acc-mini-fill" id="akb-xlarge" style="background:var(--pink);width:0%"></div></div>
+        </div>
+      </div>
+      <div class="chart-grid-2">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Volumen de Bolsas por Región</div>
+              <div class="chart-subtitle">Desglose por formato: Pequeña / Grande / Extra Grande</div>
+            </div>
+            <span class="chart-tag tag-orange">Comparativa</span>
+          </div>
+          <div class="chart-wrap h220"><canvas id="chart-bags-region"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Proporción por Formato de Bolsa</div>
+              <div class="chart-subtitle">Participación de cada tipo sobre el total embolsado</div>
+            </div>
+            <span class="chart-tag tag-orange">Resumen</span>
+          </div>
+          <div class="chart-wrap h220"><canvas id="chart-donut-bags"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ ELASTICIDAD ═══ -->
+  <div class="section-label">📈 Relación entre Precio y Volumen</div>
+  <div class="insight-panel ip-blue">
+    <div class="insight-title">Comportamiento del precio según tipo de producción: Orgánico vs. Convencional</div>
+    <div class="insight-body">Verde: Convencional · Morado: Orgánico. Los tooltips muestran el volumen y el precio exacto para cada período.</div>
+  </div>
+  <div class="chart-grid-full">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Evolución del Precio y Volumen de Ventas</div>
+          <div class="chart-subtitle">Líneas: precio promedio por origen · Barras: volumen mensual total</div>
+        </div>
+        <span class="chart-tag tag-blue">Doble Eje</span>
+      </div>
+      <div class="chart-wrap h300"><canvas id="chart-elasticity"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ═══ SCATTER ═══ -->
+  <div class="section-label">📉 Correlación entre Variables</div>
+  <div class="insight-panel">
+    <div class="insight-title">¿Cómo se relaciona el precio con otras variables del negocio?</div>
+    <div class="insight-body">Cada punto representa un registro de venta. Verde: Orgánico · Azul: Convencional. Seleccione la variable del eje Y para explorar distintas correlaciones.</div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Dispersión: Precio vs. Variable Seleccionada</div>
+        <div class="chart-subtitle">Explore la relación entre el precio de venta y cualquier métrica de volumen</div>
+      </div>
+      <div class="filter-group">
+        <select id="scatter-y-select" onchange="updateScatter()">
+          <option value="Volumen Total">Volumen Total</option>
+          <option value="Volumen en Bolsas">Volumen en Bolsas</option>
+          <option value="Aguacate 4046">Calibre 4046</option>
+          <option value="Aguacate 4225">Calibre 4225</option>
+          <option value="Aguacate 4770">Calibre 4770</option>
+          <option value="Bolsa Pequeña">Bolsa Pequeña</option>
+          <option value="Bolsa Grande">Bolsa Grande</option>
+        </select>
+      </div>
+    </div>
+    <div class="chart-wrap h300"><canvas id="chart-scatter"></canvas></div>
+  </div>
+
+  <!-- ═══ TENDENCIAS EMPAQUETADO ═══ -->
+  <div class="section-label">📦 Evolución de las Preferencias de Presentación</div>
+  <div class="insight-panel">
+    <div class="insight-title">¿Cómo ha cambiado el modo de venta y el formato de bolsa a lo largo del tiempo?</div>
+    <div class="insight-body">Gráfico izquierdo: canal de venta (granel vs. embolsado). Gráfico derecho: preferencia de tamaño de bolsa. Los tooltips incluyen volumen y porcentaje.</div>
+  </div>
+  <div class="chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Canal de Venta por Año</div>
+          <div class="chart-subtitle">Tendencia de venta a granel vs. embolsado</div>
+        </div>
+        <span class="chart-tag tag-green">Tendencia</span>
+      </div>
+      <div class="chart-wrap h260"><canvas id="chart-evol-mix"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Preferencia de Tamaño de Bolsa por Año</div>
+          <div class="chart-subtitle">Evolución del formato preferido entre los productos embolsados</div>
+        </div>
+        <span class="chart-tag tag-orange">Tendencia</span>
+      </div>
+      <div class="chart-wrap h260"><canvas id="chart-evol-size"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ═══ CERTIFICACIÓN ═══ -->
+  <div class="section-label">🌿 Certificación del Producto por Región</div>
+  <div class="insight-panel">
+    <div class="insight-title">¿Dónde tiene mayor presencia el aguacate orgánico frente al convencional?</div>
+    <div class="insight-body">Los tooltips muestran el volumen exacto y el porcentaje que representa cada tipo sobre el total de la región.</div>
+  </div>
+  <div class="chart-grid-full">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Volumen por Tipo de Producción y Región</div>
+          <div class="chart-subtitle">Azul: Convencional · Verde: Orgánico — comparativo entre regiones</div>
+        </div>
+        <span class="chart-tag tag-green">Comparativa</span>
+      </div>
+      <div class="chart-wrap h240"><canvas id="chart-cert"></canvas></div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span class="footer-text">🥑 <span class="footer-accent">Avocado Ops Intelligence</span> · Panel de Análisis Comercial</span>
+    <span class="footer-text" id="footer-rows">0 registros</span>
+  </div>
+</div>
+
+<script>
+let RAW = []; 
+let CHS = {};
+let CHART_DATA_CACHE = {};
+
+const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const FULL_MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const REGIONS = ['California','Great Lakes','Mid South','Northeast','Plains','South Central','Southeast','West'];
+const C = {green:'#00e5a0',blue:'#5b8dee',orange:'#ff6b35',yellow:'#f5c842',purple:'#b57bee',pink:'#f06292'};
+
+function toggleTheme(){
+  document.body.classList.toggle('light-theme');
+  const isLight = document.body.classList.contains('light-theme');
+  document.getElementById('theme-btn').textContent = isLight ? '☀️' : '🌙';
+  localStorage.setItem('theme', isLight ? 'light' : 'dark');
+  if(RAW.length > 0) updateDashboard();
+}
+
+window.addEventListener('load', () => {
+  const savedTheme = localStorage.getItem('theme');
+  if(savedTheme === 'light'){
+    document.body.classList.add('light-theme');
+    document.getElementById('theme-btn').textContent = '☀️';
+  }
+});
+
+function toggleAcc(id){document.getElementById(id).classList.toggle('open');}
+
+const overlay=document.getElementById('upload-overlay');
+const uploadBox=document.getElementById('upload-box');
+const fileInput=document.getElementById('file-input');
+
+uploadBox.addEventListener('dragover',e=>{e.preventDefault();uploadBox.classList.add('drag-over');});
+uploadBox.addEventListener('dragleave',()=>uploadBox.classList.remove('drag-over'));
+uploadBox.addEventListener('drop',e=>{
+  e.preventDefault();
+  uploadBox.classList.remove('drag-over');
+  if(e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0]);
+});
+uploadBox.addEventListener('click',e=>{if(e.target!==fileInput)fileInput.click();});
+fileInput.addEventListener('change',e=>{if(e.target.files[0])loadFile(e.target.files[0]);});
+
+function loadFile(file){
+  document.getElementById('spinner').style.display='block';
+  document.getElementById('up-icon').style.display='none';
+  document.getElementById('up-title').textContent='Procesando...';
+  document.getElementById('up-desc').style.display='none';
+  
+  Papa.parse(file,{
+    header: true,
+    skipEmptyLines: true,
+    dynamicTyping: true,
+    complete: (res) => {
+      const columns = res.meta.fields;
+      const colRegion = columns.find(c => c.includes('Regi') || c.includes('regi'));
+      const colFecha = columns.find(c => c.includes('Fech') || c.includes('Date'));
+      
+      if (!colRegion || !colFecha) {
+        alert(`❌ ERROR: No encuentro 'Región' o 'Fecha'.\n\nColumnas: ${columns.join(', ')}`);
+        document.getElementById('spinner').style.display='none';
+        return;
+      }
+      
+      RAW = res.data.filter(d => d[colRegion] && d[colFecha]);
+      
+      if (RAW.length === 0) { alert("⚠️ Archivo vacío"); return; }
+      
+      if(colRegion !== 'Región' || colFecha !== 'Fecha') {
+        RAW = RAW.map(d => { d['Región'] = d[colRegion]; d['Fecha'] = d[colFecha]; return d; });
+      }
+      
+      overlay.style.display='none';
+      initFilters(); 
+      updateDashboard();
+      
+      const count = RAW.length.toLocaleString('es');
+      document.getElementById('status-text').textContent=`${count} registros`;
+      document.getElementById('footer-rows').textContent=`${count} registros procesados`;
+    },
+    error: (err) => { alert("Error: " + err.message); document.getElementById('spinner').style.display='none'; }
+  });
+}
+
+function initFilters(){
+  fill('filter-year',[...new Set(RAW.map(d=>d['Año']))].filter(Boolean).sort(),'Todos');
+  fill('filter-region',[...new Set(RAW.map(d=>d['Región']))].filter(Boolean).sort(),'Todas');
+  fill('filter-origin',[...new Set(RAW.map(d=>d['Origen']))].filter(Boolean).sort(),'Todos');
+  fill('filter-month', FULL_MONTHS, 'Todos');
+  const weeks = [...new Set(RAW.map(d=>d['Semana Fiscal']))].filter(Boolean).sort((a,b)=>a-b);
+  fill('filter-week', weeks, 'Todas');
+}
+
+function fill(id,vals,ph){
+  const s=document.getElementById(id);
+  s.innerHTML=`<option value="all">${ph}</option>`;
+  vals.forEach(v=>{ const o=document.createElement('option'); o.value=v; o.textContent=v; s.appendChild(o); });
+}
+
+function getFiltered(){
+  const y=document.getElementById('filter-year').value,
+        r=document.getElementById('filter-region').value,
+        o=document.getElementById('filter-origin').value,
+        q=document.getElementById('filter-quarter').value,
+        m=document.getElementById('filter-month').value,
+        w=document.getElementById('filter-week').value;
+  return RAW.filter(d=>
+    (y==='all'||d['Año']==y)&&(r==='all'||d['Región']===r)&&
+    (o==='all'||d['Origen']===o)&&(q==='all'||d['Trimestre']==q)&&
+    (m==='all'||d['Nombre del Mes']===m)&&(w==='all'||d['Semana Fiscal']==w)
+  );
+}
+
+['filter-year','filter-region','filter-origin','filter-quarter','filter-unit','filter-month','filter-week'].forEach(id=>
+  document.getElementById(id).addEventListener('change',updateDashboard)
+);
+
+function updateDashboard(){
+  const data=getFiltered(); 
+  if(!data.length) return;
+  updateKPIs(data);
+  renderStructureRegion(data); renderDonutGlobal(data);
+  renderProfile(data); renderDonutCalibres(data);
+  renderBagsRegion(data); renderDonutBags(data);
+  renderElasticity(data); renderScatter(data); 
+  renderEvolutionSeparated(data); renderCert(data);
+}
+
+function updateKPIs(data){
+  const tv=sum(data,'Volumen Total'),tb=sum(data,'Volumen en Bolsas');
+  const v46=sum(data,'Aguacate 4046'),v22=sum(data,'Aguacate 4225'),v47=sum(data,'Aguacate 4770');
+  const sm=sum(data,'Bolsa Pequeña'),lg=sum(data,'Bolsa Grande'),xl=sum(data,'Bolsa Extra Grande');
+  const wp=data.reduce((s,d)=>s+(d['Precio Promedio']||0)*(d['Volumen Total']||0),0);
+  const ap=tv>0?wp/tv:0,bp=tv>0?tb/tv*100:0;
+  
+  setText('kpi-vol',fmtV(tv)); 
+  setText('kpi-vol-sub',data.length.toLocaleString('es')+' registros');
+  setText('b-vol',data.length+' reg');
+  setText('kpi-price','$'+ap.toFixed(2));
+  setBadge('b-price',ap<1.2?'↓ BAJO':ap>1.7?'↑ ALTO':'→ MED',ap<1.2?'badge-green':ap>1.7?'badge-red':'badge-blue');
+  setText('kpi-bags',bp.toFixed(1)+'%');
+  
+  const bc=document.getElementById('bag-kpi-card'),bb=document.getElementById('b-bag');
+  bc.className='kpi-card';
+  if(bp<20){bc.classList.add('c-green');bb.textContent='✓ <20%';bb.className='kpi-badge badge-green';}
+  else if(bp<=40){bc.classList.add('c-orange');bb.textContent='⚠ MODERADO';bb.className='kpi-badge badge-orange';}
+  else{bc.classList.add('c-red');bb.textContent='🔴 >40%';bb.className='kpi-badge badge-red';}
+
+  const mv=Math.max(v46,v22,v47),dom=mv===v46?'4046':mv===v22?'4225':'4770';
+  const dp=tv>0?(mv/tv*100).toFixed(1):0;
+  setText('kpi-dominant',dom); 
+  setText('kpi-dom-sub',dp+'% del volumen total');
+  setBadge('b-dom',dom==='4046'?'PEQUEÑO':dom==='4225'?'MEDIANO':'GRANDE','badge-yellow');
+
+  const p46=tv>0?(v46/tv*100).toFixed(1):0,p22=tv>0?(v22/tv*100).toFixed(1):0,p47=tv>0?(v47/tv*100).toFixed(1):0;
+  setText('acc-cal-summary',`4046: ${p46}% · 4225: ${p22}% · 4770: ${p47}%`);
+  setText('ak-4046',fmtV(v46)); setText('ak-4046-pct',p46+'%');
+  setText('ak-4225',fmtV(v22)); setText('ak-4225-pct',p22+'%');
+  setText('ak-4770',fmtV(v47)); setText('ak-4770-pct',p47+'%');
+  setW('akb-4046',p46); setW('akb-4225',p22); setW('akb-4770',p47);
+  
+  const pS=tb>0?(sm/tb*100).toFixed(1):0,pL=tb>0?(lg/tb*100).toFixed(1):0,pXL=tb>0?(xl/tb*100).toFixed(1):0;
+  setText('acc-bag-summary',`Pequeña: ${pS}% · Grande: ${pL}% · XL: ${pXL}%`);
+  setText('ak-small',fmtV(sm)); setText('ak-small-pct',pS+'% de bolsas');
+  setText('ak-large',fmtV(lg)); setText('ak-large-pct',pL+'% de bolsas');
+  setText('ak-xlarge',fmtV(xl)); setText('ak-xlarge-pct',pXL+'% de bolsas');
+  setW('akb-small',pS); setW('akb-large',pL); setW('akb-xlarge',pXL);
+}
+
+function renderStructureRegion(data){
+  destroy('structreg');
+  const rF=document.getElementById('filter-region').value,regions=rF==='all'?REGIONS:[rF];
+  const s={};
+  regions.forEach(r=>{s[r]={indiv:0,bags:0};});
+  data.forEach(d=>{
+    const r=d['Región']; if(!s[r])return;
+    s[r].indiv+=(d['Aguacate 4046']||0)+(d['Aguacate 4225']||0)+(d['Aguacate 4770']||0);
+    s[r].bags+=(d['Volumen en Bolsas']||0);
+  });
+  const labels=regions.map(r=>r.length>9?r.slice(0,9)+'…':r);
+  const pIndiv=[],pBags=[],vIndiv=[],vBags=[];
+  regions.forEach(r=>{
+    const t=s[r].indiv+s[r].bags||1;
+    pIndiv.push(+(s[r].indiv/t*100).toFixed(1)); pBags.push(+(s[r].bags/t*100).toFixed(1));
+    vIndiv.push(s[r].indiv); vBags.push(s[r].bags);
+  });
+  CHART_DATA_CACHE.structreg = {regions, vIndiv, vBags, pIndiv, pBags};
+  CHS.structreg=new Chart(document.getElementById('chart-structure-region'),{type:'bar',
+    data:{labels,datasets:[
+      {label:'Granel',data:pIndiv,backgroundColor:'rgba(0,229,160,.75)',borderColor:C.green,borderWidth:1},
+      {label:'Embolsado',data:pBags,backgroundColor:'rgba(255,107,53,.75)',borderColor:C.orange,borderWidth:1}
+    ]},
+    options:{...bOpts(),indexAxis:'y',
+      scales:{
+        x:{stacked:true,max:100,ticks:{color:getTextColor(),callback:v=>v+'%'},grid:{color:getGridColor()}},
+        y:{stacked:true,ticks:{color:getTextColor()},grid:{display:false}}
+      },
+      plugins:{legend:{labels:{color:getTextColor()}},tooltip:{...tooltipBase(),callbacks:{label:(ctx)=>{
+        const cache=CHART_DATA_CACHE.structreg,idx=ctx.dataIndex,isIndiv=ctx.datasetIndex===0;
+        const vol=isIndiv?cache.vIndiv[idx]:cache.vBags[idx],pct=isIndiv?cache.pIndiv[idx]:cache.pBags[idx];
+        return ` ${ctx.dataset.label}: ${fmtV(vol)} (${pct}%)`;
+      }}}}
+    }
+  });
+}
+
+function renderDonutGlobal(data){
+  destroy('donutglob');
+  const indiv=sum(data,'Aguacate 4046')+sum(data,'Aguacate 4225')+sum(data,'Aguacate 4770');
+  const bags=sum(data,'Volumen en Bolsas');
+  const total=indiv+bags;
+  CHS.donutglob=new Chart(document.getElementById('chart-donut-global'),{type:'doughnut',
+    data:{labels:['Granel','Embolsado'],datasets:[{data:[indiv,bags],
+      backgroundColor:['rgba(0,229,160,.85)','rgba(255,107,53,.85)'],
+      borderColor:document.body.classList.contains('light-theme')?'#ffffff':'#0a0d12',borderWidth:4}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'70%',
+      plugins:{legend:{position:'bottom',labels:{color:getTextColor()}},tooltip:{...tooltipBase(),callbacks:{label:(ctx)=>{
+        const val=ctx.parsed,pct=total>0?(val/total*100).toFixed(1):0;
+        return ` ${ctx.label}: ${fmtV(val)} (${pct}%)`;
+      }}}}
+    }
+  });
+}
+
+function renderProfile(data){
+  destroy('profile');
+  const rF=document.getElementById('filter-region').value,regions=rF==='all'?REGIONS:[rF];
+  const s={};
+  regions.forEach(r=>{s[r]={a:0,b:0,c:0};});
+  data.forEach(d=>{
+    const r=d['Región']; if(!s[r])return;
+    s[r].a+=(d['Aguacate 4046']||0); s[r].b+=(d['Aguacate 4225']||0); s[r].c+=(d['Aguacate 4770']||0);
+  });
+  const labels=regions.map(r=>r.length>9?r.slice(0,9)+'…':r);
+  const p46=[],p22=[],p47=[],v46=[],v22=[],v47=[];
+  regions.forEach(r=>{
+    const t=s[r].a+s[r].b+s[r].c||1;
+    p46.push(+(s[r].a/t*100).toFixed(1)); p22.push(+(s[r].b/t*100).toFixed(1)); p47.push(+(s[r].c/t*100).toFixed(1));
+    v46.push(s[r].a); v22.push(s[r].b); v47.push(s[r].c);
+  });
+  CHART_DATA_CACHE.profile = {regions, v46, v22, v47, p46, p22, p47};
+  CHS.profile=new Chart(document.getElementById('chart-profile'),{type:'bar',
+    data:{labels,datasets:[
+      {label:'4046 (Pequeño)',data:p46,backgroundColor:'rgba(0,229,160,.75)',borderColor:C.green,borderWidth:1},
+      {label:'4225 (Mediano)',data:p22,backgroundColor:'rgba(91,141,238,.75)',borderColor:C.blue,borderWidth:1},
+      {label:'4770 (Grande)',data:p47,backgroundColor:'rgba(245,200,66,.75)',borderColor:C.yellow,borderWidth:1}
+    ]},
+    options:{...bOpts(),indexAxis:'y',
+      scales:{
+        x:{stacked:true,max:100,ticks:{color:getTextColor(),callback:v=>v+'%'},grid:{color:getGridColor()}},
+        y:{stacked:true,ticks:{color:getTextColor()},grid:{display:false}}
+      },
+      plugins:{legend:{labels:{color:getTextColor()}},tooltip:{...tooltipBase(),callbacks:{label:(ctx)=>{
+        const cache=CHART_DATA_CACHE.profile,idx=ctx.dataIndex;
+        let vol,pct;
+        if(ctx.datasetIndex===0){vol=cache.v46[idx];pct=cache.p46[idx];}
+        else if(ctx.datasetIndex===1){vol=cache.v22[idx];pct=cache.p22[idx];}
+        else{vol=cache.v47[idx];pct=cache.p47[idx];}
+        return ` ${ctx.dataset.label}: ${fmtV(vol)} (${pct}%)`;
+      }}}}
+    }
+  });
+}
+
+function renderDonutCalibres(data){
+  destroy('donutcal');
+  const v46=sum(data,'Aguacate 4046'),v22=sum(data,'Aguacate 4225'),v47=sum(data,'Aguacate 4770');
+  const total=v46+v22+v47;
+  CHS.donutcal=new Chart(document.getElementById('chart-donut-calibres'),{type:'doughnut',
+    data:{labels:['4046 Pequeño','4225 Mediano','4770 Grande'],datasets:[{data:[v46,v22,v47],
+      backgroundColor:['rgba(0,229,160,.85)','rgba(91,141,238,.85)','rgba(245,200,66,.85)'],
+      borderColor:document.body.classList.contains('light-theme')?'#ffffff':'#0a0d12',borderWidth:3}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',
+      plugins:{legend:{position:'bottom',labels:{color:getTextColor()}},tooltip:{...tooltipBase(),callbacks:{label:(ctx)=>{
+        const val=ctx.parsed,pct=total>0?(val/total*100).toFixed(1):0;
+        return ` ${ctx.label}: ${fmtV(val)} (${pct}%)`;
+      }}}}
+    }
+  });
+}
+
+function renderBagsRegion(data){
+  destroy('bagsreg');
+  const rF=document.getElementById('filter-region').value,regions=rF==='all'?REGIONS:[rF];
+  const s={};
+  regions.forEach(r=>{s[r]={sm:0,lg:0,xl:0};});
+  data.forEach(d=>{
+    const r=d['Región']; if(!s[r])return;
+    s[r].sm+=(d['Bolsa Pequeña']||0); s[r].lg+=(d['Bolsa Grande']||0); s[r].xl+=(d['Bolsa Extra Grande']||0);
+  });
+  const labels=regions.map(r=>r.length>9?r.slice(0,9)+'…':r);
+  const vSm=regions.map(r=>s[r].sm),vLg=regions.map(r=>s[r].lg),vXl=regions.map(r=>s[r].xl);
+  CHS.bagsreg=new Chart(document.getElementById('chart-bags-region'),{type:'bar',
+    data:{labels,datasets:[
+      {label:'Bolsa Pequeña',data:vSm,backgroundColor:'rgba(255,107,53,.75)',borderColor:C.orange,borderWidth:1},
+      {label:'Bolsa Grande',data:vLg,backgroundColor:'rgba(181,123,238,.75)',borderColor:C.purple,borderWidth:1},
+      {label:'Bolsa Extra Grande',data:vXl,backgroundColor:'rgba(240,98,146,.75)',borderColor:C.pink,borderWidth:1}
+    ]},
+    options:{...bOpts(),
+      scales:{
+        x:{ticks:{color:getTextColor()},grid:{color:getGridColor()}},
+        y:{ticks:{color:getTextColor(),callback:v=>fmtV(v)},grid:{color:getGridColor()}}
+      },
+      plugins:{legend:{labels:{color:getTextColor()}},tooltip:{...tooltipBase(),callbacks:{label:(ctx)=>{
+        const val=ctx.parsed.y,total=vSm[ctx.dataIndex]+vLg[ctx.dataIndex]+vXl[ctx.dataIndex];
+        const pct=total>0?(val/total*100).toFixed(1):0;
+        return ` ${ctx.dataset.label}: ${fmtV(val)} (${pct}% del total embolsado)`;
+      }}}}
+    }
+  });
+}
+
+function renderDonutBags(data){
+  destroy('donutbags');
+  const vSm=sum(data,'Bolsa Pequeña'),vLg=sum(data,'Bolsa Grande'),vXl=sum(data,'Bolsa Extra Grande');
+  const total=vSm+vLg+vXl;
+  CHS.donutbags=new Chart(document.getElementById('chart-donut-bags'),{type:'doughnut',
+    data:{labels:['Pequeña','Grande','Extra Grande'],datasets:[{data:[vSm,vLg,vXl],
+      backgroundColor:['rgba(255,107,53,.85)','rgba(181,123,238,.85)','rgba(240,98,146,.85)'],
+      borderColor:document.body.classList.contains('light-theme')?'#ffffff':'#0a0d12',borderWidth:3}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',
+      plugins:{legend:{position:'bottom',labels:{color:getTextColor()}},tooltip:{...tooltipBase(),callbacks:{label:(ctx)=>{
+        const val=ctx.parsed,pct=total>0?(val/total*100).toFixed(1):0;
+        return ` Bolsa ${ctx.label}: ${fmtV(val)} (${pct}%)`;
+      }}}}
+    }
+  });
+}
+
+function renderElasticity(data){
+  destroy('elasticity');
+  const byDate={};
+  data.forEach(d=>{
+    const k=`${d['Año']}-${String(d['Mes']).padStart(2,'0')}`;
+    if(!byDate[k])byDate[k]={pConv:0,wConv:0,pOrg:0,wOrg:0,v:0};
+    if(d['Origen']==='Convencional'){
+      byDate[k].pConv+=(d['Precio Promedio']||0)*(d['Volumen Total']||0);
+      byDate[k].wConv+=(d['Volumen Total']||0);
+    }else{
+      byDate[k].pOrg+=(d['Precio Promedio']||0)*(d['Volumen Total']||0);
+      byDate[k].wOrg+=(d['Volumen Total']||0);
+    }
+    byDate[k].v+=(d['Volumen Total']||0);
+  });
+  const keys=Object.keys(byDate).sort();
+  const labels=keys.map(k=>{const[y,m]=k.split('-');return MONTHS[+m-1]+' '+y;});
+  const pricesConv=keys.map(k=>byDate[k].wConv>0?byDate[k].pConv/byDate[k].wConv:null);
+  const pricesOrg=keys.map(k=>byDate[k].wOrg>0?byDate[k].pOrg/byDate[k].wOrg:null);
+  const vols=keys.map(k=>byDate[k].v);
+  CHS.elasticity=new Chart(document.getElementById('chart-elasticity'),{type:'bar',
+    data:{labels,datasets:[
+      {label:'Volumen Total',data:vols,backgroundColor:'rgba(91,141,238,.2)',borderColor:'rgba(91,141,238,.5)',borderWidth:1,borderRadius:2,yAxisID:'y',order:3},
+      {label:'Precio Convencional',data:pricesConv,type:'line',borderColor:C.green,backgroundColor:'transparent',borderWidth:2.5,pointRadius:0,tension:.4,yAxisID:'y1',order:1},
+      {label:'Precio Orgánico',data:pricesOrg,type:'line',borderColor:C.purple,backgroundColor:'transparent',borderWidth:2.5,pointRadius:0,borderDash:[5,5],tension:.4,yAxisID:'y1',order:2}
+    ]},
+    options:{...bOpts(),
+      scales:{
+        x:{ticks:{color:getTextColor(),maxRotation:45},grid:{color:getGridColor()}},
+        y:{position:'left',ticks:{color:getTextColor(),callback:v=>fmtV(v)},grid:{color:getGridColor()}},
+        y1:{position:'right',ticks:{color:C.green,callback:v=>'$'+v.toFixed(2)},grid:{drawOnChartArea:false}}
+      },
+      plugins:{legend:{labels:{color:getTextColor()}},tooltip:{...tooltipBase(),callbacks:{label:(ctx)=>{
+        if(ctx.dataset.label.includes('Volumen'))return ` Volumen: ${fmtV(ctx.parsed.y)}`;
+        return ` ${ctx.dataset.label}: $${ctx.parsed.y.toFixed(2)}`;
+      }}}}
+    }
+  });
+}
+
+function renderScatter(data){
+  if(!data)data=getFiltered();
+  destroy('scatter');
+  const yMetric=document.getElementById('scatter-y-select').value;
+  const convPoints=[],orgPoints=[];
+  data.forEach(d=>{
+    if(d['Precio Promedio']!=null&&d[yMetric]!=null){
+      const p={x:d['Precio Promedio'],y:d[yMetric]};
+      (d['Origen']==='Orgánico')?orgPoints.push(p):convPoints.push(p);
+    }
+  });
+  CHS.scatter=new Chart(document.getElementById('chart-scatter'),{type:'scatter',
+    data:{datasets:[
+      {label:'Convencional',data:convPoints,backgroundColor:'rgba(91,141,238,.6)',pointRadius:4},
+      {label:'Orgánico',data:orgPoints,backgroundColor:'rgba(0,229,160,.6)',pointRadius:4}
+    ]},
+    options:{...bOpts(),
+      scales:{
+        x:{title:{display:true,text:'Precio Promedio de Venta ($)',color:getTextColor()},ticks:{color:getTextColor(),callback:v=>'$'+v.toFixed(2)},grid:{color:getGridColor()}},
+        y:{title:{display:true,text:yMetric,color:getTextColor()},ticks:{color:getTextColor(),callback:v=>fmtV(v)},grid:{color:getGridColor()}}
+      },
+      plugins:{legend:{labels:{color:getTextColor()}},tooltip:{...tooltipBase(),callbacks:{label:(ctx)=>{
+        return ` ${ctx.dataset.label}: Precio $${ctx.parsed.x.toFixed(2)}, ${yMetric.split(' ')[0]} ${fmtV(ctx.parsed.y)}`;
+      }}}}
+    }
+  });
+}
+window.updateScatter=()=>renderScatter(null);
+
+function renderEvolutionSeparated(data){
+  destroy('evolmix'); destroy('evolsize');
+  const byYear={};
+  data.forEach(d=>{
+    const y=d['Año']; if(!y)return;
+    if(!byYear[y])byYear[y]={total:0,bags:0,small:0,large:0};
+    byYear[y].total+=(d['Volumen Total']||0);
+    byYear[y].bags+=(d['Volumen en Bolsas']||0);
+    byYear[y].small+=(d['Bolsa Pequeña']||0);
+    byYear[y].large+=(d['Bolsa Grande']||0)+(d['Bolsa Extra Grande']||0);
+  });
+  const years=Object.keys(byYear).sort();
+  const pctBags=years.map(y=>byYear[y].total>0?byYear[y].bags/byYear[y].total*100:0);
+  const pctBulk=years.map(y=>100-pctBags[years.indexOf(y)]);
+  const vBags=years.map(y=>byYear[y].bags),vBulk=years.map(y=>byYear[y].total-byYear[y].bags);
+  CHS.evolmix=new Chart(document.getElementById('chart-evol-mix'),{type:'bar',
+    data:{labels:years,datasets:[
+      {label:'Venta a Granel',data:pctBulk,backgroundColor:'rgba(0,229,160,.7)'},
+      {label:'Venta Embolsada',data:pctBags,backgroundColor:'rgba(255,107,53,.7)'}
+    ]},
+    options:{...bOpts(),
+      scales:{
+        x:{stacked:true,ticks:{color:getTextColor()},grid:{color:getGridColor()}},
+        y:{stacked:true,max:100,ticks:{color:getTextColor(),callback:v=>v+'%'},grid:{color:getGridColor()}}
+      },
+      plugins:{legend:{labels:{color:getTextColor()}},tooltip:{...tooltipBase(),callbacks:{label:(ctx)=>{
+        const idx=ctx.dataIndex,isGranel=ctx.datasetIndex===0;
+        const vol=isGranel?vBulk[idx]:vBags[idx],pct=isGranel?pctBulk[idx]:pctBags[idx];
+        return ` ${ctx.dataset.label}: ${fmtV(vol)} (${pct.toFixed(1)}%)`;
+      }}}}
+    }
+  });
+
+  const pctSmall=years.map(y=>{const t=byYear[y].small+byYear[y].large;return t>0?byYear[y].small/t*100:0;});
+  const pctLarge=years.map(y=>{const t=byYear[y].small+byYear[y].large;return t>0?byYear[y].large/t*100:0;});
+  const vSmall=years.map(y=>byYear[y].small),vLarge=years.map(y=>byYear[y].large);
+  CHS.evolsize=new Chart(document.getElementById('chart-evol-size'),{type:'bar',
+    data:{labels:years,datasets:[
+      {label:'Bolsa Pequeña',data:pctSmall,backgroundColor:'rgba(255,107,53,.7)'},
+      {label:'Bolsa Grande / XL',data:pctLarge,backgroundColor:'rgba(181,123,238,.7)'}
+    ]},
+    options:{...bOpts(),
+      scales:{
+        x:{stacked:true,ticks:{color:getTextColor()},grid:{color:getGridColor()}},
+        y:{stacked:true,max:100,ticks:{color:getTextColor(),callback:v=>v+'%'},grid:{color:getGridColor()}}
+      },
+      plugins:{legend:{labels:{color:getTextColor()}},tooltip:{...tooltipBase(),callbacks:{label:(ctx)=>{
+        const idx=ctx.dataIndex,isSmall=ctx.datasetIndex===0;
+        const vol=isSmall?vSmall[idx]:vLarge[idx],pct=isSmall?pctSmall[idx]:pctLarge[idx];
+        return ` ${ctx.dataset.label}: ${fmtV(vol)} (${pct.toFixed(1)}% de bolsas)`;
+      }}}}
+    }
+  });
+}
+
+function renderCert(data){
+  destroy('cert');
+  const rF=document.getElementById('filter-region').value,regions=rF==='all'?REGIONS:[rF];
+  const org={},conv={};
+  regions.forEach(r=>{org[r]=0;conv[r]=0;});
+  data.forEach(d=>{
+    const r=d['Región']; if(!regions.includes(r))return;
+    (d['Origen']==='Orgánico')?org[r]+=(d['Volumen Total']||0):conv[r]+=(d['Volumen Total']||0);
+  });
+  const labels=regions.map(r=>r.length>9?r.slice(0,9)+'…':r);
+  const vConv=regions.map(r=>conv[r]),vOrg=regions.map(r=>org[r]);
+  CHS.cert=new Chart(document.getElementById('chart-cert'),{type:'bar',
+    data:{labels,datasets:[
+      {label:'Convencional',data:vConv,backgroundColor:'rgba(91,141,238,.7)',borderColor:C.blue,borderWidth:1},
+      {label:'Orgánico',data:vOrg,backgroundColor:'rgba(0,229,160,.7)',borderColor:C.green,borderWidth:1}
+    ]},
+    options:{...bOpts(),
+      scales:{
+        x:{ticks:{color:getTextColor()},grid:{color:getGridColor()}},
+        y:{ticks:{color:getTextColor(),callback:v=>fmtV(v)},grid:{color:getGridColor()}}
+      },
+      plugins:{legend:{labels:{color:getTextColor()}},tooltip:{...tooltipBase(),callbacks:{label:(ctx)=>{
+        const idx=ctx.dataIndex,isConv=ctx.datasetIndex===0;
+        const vol=isConv?vConv[idx]:vOrg[idx],total=vConv[idx]+vOrg[idx];
+        const pct=total>0?(vol/total*100).toFixed(1):0;
+        return ` ${ctx.dataset.label}: ${fmtV(vol)} (${pct}% de la región)`;
+      }}}}
+    }
+  });
+}
+
+// HELPERS
+function sum(data,col){return data.reduce((s,d)=>s+(d[col]||0),0);}
+function fmtV(n){
+  const unit=document.getElementById('filter-unit')?.value||'kg';
+  let val=n,suffix='';
+  if(unit==='ton'){val=n/1000;suffix=' Ton';}else if(unit==='lb'){val=n*2.20462;suffix=' Lb';}else{suffix=' Kg';}
+  if(val>=1e9)return(val/1e9).toFixed(2)+'B'+suffix;
+  if(val>=1e6)return(val/1e6).toFixed(1)+'M'+suffix;
+  if(val>=1e3)return(val/1e3).toFixed(0)+'K'+suffix;
+  return val.toFixed(0)+suffix;
+}
+function setText(id,v){const el=document.getElementById(id);if(el)el.textContent=v;}
+function setBadge(id,t,c){const el=document.getElementById(id);if(el){el.textContent=t;el.className='kpi-badge '+c;}}
+function setW(id,p){const el=document.getElementById(id);if(el)el.style.width=p+'%';}
+function destroy(k){if(CHS[k]){CHS[k].destroy();delete CHS[k];}}
+function getTextColor(){return document.body.classList.contains('light-theme')?'#1a202c':'#e8edf5';}
+function getGridColor(){return document.body.classList.contains('light-theme')?'rgba(209,213,219,.4)':'rgba(30,42,61,.6)';}
+function getSurfaceColor(){return document.body.classList.contains('light-theme')?'#ffffff':'#161d2c';}
+function getBorderColor(){return document.body.classList.contains('light-theme')?'#d1d5db':'#1e2a3d';}
+function tooltipBase(){return{backgroundColor:getSurfaceColor(),borderColor:getBorderColor(),borderWidth:1,titleColor:getTextColor(),bodyColor:getTextColor()};}
+function bOpts(extra={}){
+  return{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    plugins:{legend:{labels:{color:getTextColor(),boxWidth:10}},tooltip:tooltipBase()},...extra};
+}
+Chart.defaults.color=getTextColor();
+Chart.defaults.font.family='DM Sans';
+</script>
+</body>
+</html>
